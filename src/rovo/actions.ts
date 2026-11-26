@@ -14,11 +14,82 @@ export interface RovoActionDeps {
   referenceTimeIso?: string;
 }
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_PAYLOAD_BYTES = 65_536;
+const MAX_STRING_LENGTH = 16_384;
+const MAX_OBJECT_KEYS = 50;
+const MAX_NESTING_DEPTH = 8;
+
+function inspectValueSafety(value: unknown, depth: number, pathLabel: string): void {
+  if (depth > MAX_NESTING_DEPTH) {
+    throw new RangeError(`${pathLabel} exceeds maximum nesting depth (${MAX_NESTING_DEPTH}).`);
+  }
+  if (typeof value === 'string') {
+    if (value.length > MAX_STRING_LENGTH) {
+      throw new RangeError(
+        `${pathLabel} exceeds maximum string length (${MAX_STRING_LENGTH} characters).`,
+      );
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    if (value.length > MAX_OBJECT_KEYS) {
+      throw new RangeError(`${pathLabel} exceeds maximum array length (${MAX_OBJECT_KEYS}).`);
+    }
+    for (let i = 0; i < value.length; i++) {
+      inspectValueSafety(value[i], depth + 1, `${pathLabel}[${i}]`);
+    }
+    return;
+  }
+  if (value !== null && typeof value === 'object') {
+    const ownKeys = Object.getOwnPropertyNames(value);
+    if (ownKeys.length > MAX_OBJECT_KEYS) {
+      throw new RangeError(`${pathLabel} exceeds maximum key count (${MAX_OBJECT_KEYS}).`);
+    }
+    for (const key of ownKeys) {
+      if (FORBIDDEN_KEYS.has(key)) {
+        throw new Error(`Forbidden property key "${key}" detected in ${pathLabel}.`);
+      }
+      inspectValueSafety((value as Record<string, unknown>)[key], depth + 1, `${pathLabel}.${key}`);
+    }
+  }
+}
+
+export function assertSafePlainObject(
+  value: unknown,
+  label = 'input',
+): Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError(`${label} must be a plain JSON object.`);
+  }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== null && proto !== Object.prototype) {
+    throw new TypeError(`${label} must be a plain JSON object.`);
+  }
+  inspectValueSafety(value, 0, label);
+  let serialized: string;
+  try {
+    serialized = JSON.stringify(value);
+  } catch {
+    throw new TypeError(`${label} must be JSON-serializable.`);
+  }
+  if (serialized.length > MAX_PAYLOAD_BYTES) {
+    throw new RangeError(
+      `${label} exceeds maximum serialized payload size (${MAX_PAYLOAD_BYTES} bytes).`,
+    );
+  }
+  return value as Record<string, unknown>;
+}
+
 export function assertValidIssueKey(issueKey: unknown): string {
-  if (typeof issueKey !== 'string' || !/^[A-Za-z][A-Za-z0-9]+-\d+$/.test(issueKey.trim())) {
+  if (typeof issueKey !== 'string') {
     throw new Error('issueKey must be a valid Jira key such as INC-402.');
   }
-  return issueKey.trim().toUpperCase();
+  const trimmed = issueKey.trim();
+  if (trimmed.length === 0 || trimmed.length > 64 || !/^[A-Za-z][A-Za-z0-9]{0,19}-\d{1,10}$/.test(trimmed)) {
+    throw new Error('issueKey must be a valid Jira key such as INC-402.');
+  }
+  return trimmed.toUpperCase();
 }
 
 export function buildRcaMarkdown(graph: IncidentContextGraph, followups: FollowupTask[]): string {
@@ -177,8 +248,22 @@ export async function handleGetIncidentContextGraph(
   input: { issueKey: unknown; maxHops?: unknown },
   deps: RovoActionDeps = {},
 ) {
-  const issueKey = assertValidIssueKey(input.issueKey);
-  const maxHops = typeof input.maxHops === 'number' ? input.maxHops : 2;
+  const safeInput = assertSafePlainObject(input, 'getIncidentContextGraph input');
+  const issueKey = assertValidIssueKey(safeInput.issueKey);
+  let maxHops = 2;
+  if (safeInput.maxHops !== undefined) {
+    if (
+      typeof safeInput.maxHops !== 'number' ||
+      !Number.isFinite(safeInput.maxHops) ||
+      !Number.isInteger(safeInput.maxHops) ||
+      safeInput.maxHops < 1 ||
+      safeInput.maxHops > 4
+    ) {
+      throw new RangeError('maxHops must be an integer between 1 and 4.');
+    }
+    maxHops = safeInput.maxHops;
+  }
+
   const graph = await buildIncidentContextGraph(issueKey, {
     maxHops,
     apiClient: deps.apiClient,
@@ -197,12 +282,27 @@ export async function handleDraftConfluenceRca(
   input: { issueKey: unknown; spaceKey?: unknown; publishDraft?: unknown },
   deps: RovoActionDeps = {},
 ): Promise<RcaDraft> {
-  const issueKey = assertValidIssueKey(input.issueKey);
-  const spaceKey =
-    typeof input.spaceKey === 'string' && input.spaceKey.trim().length > 0
-      ? input.spaceKey.trim().toUpperCase()
-      : 'SRE';
-  const publishDraft = Boolean(input.publishDraft);
+  const safeInput = assertSafePlainObject(input, 'draftConfluenceRca input');
+  const issueKey = assertValidIssueKey(safeInput.issueKey);
+
+  let spaceKey = 'SRE';
+  if (safeInput.spaceKey !== undefined) {
+    if (typeof safeInput.spaceKey !== 'string') {
+      throw new TypeError('spaceKey must be a string.');
+    }
+    const trimmedSpace = safeInput.spaceKey.trim();
+    if (trimmedSpace.length > 0) {
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(trimmedSpace)) {
+        throw new Error('spaceKey must contain 1-32 alphanumeric, underscore, or hyphen characters.');
+      }
+      spaceKey = trimmedSpace.toUpperCase();
+    }
+  }
+
+  if (safeInput.publishDraft !== undefined && typeof safeInput.publishDraft !== 'boolean') {
+    throw new TypeError('publishDraft must be a boolean.');
+  }
+  const publishDraft = Boolean(safeInput.publishDraft);
 
   const graph = await buildIncidentContextGraph(issueKey, {
     maxHops: 3,
@@ -242,11 +342,21 @@ export async function handleDetectStaleRunbooks(
   input: { issueKey: unknown; driftThreshold?: unknown },
   deps: RovoActionDeps = {},
 ): Promise<{ issueKey: string; driftThreshold: number; findings: StaleRunbookFinding[] }> {
-  const issueKey = assertValidIssueKey(input.issueKey);
-  const driftThreshold =
-    typeof input.driftThreshold === 'number' && !Number.isNaN(input.driftThreshold)
-      ? Math.max(0, Math.min(100, input.driftThreshold))
-      : 40;
+  const safeInput = assertSafePlainObject(input, 'detectStaleRunbooks input');
+  const issueKey = assertValidIssueKey(safeInput.issueKey);
+
+  let driftThreshold = 40;
+  if (safeInput.driftThreshold !== undefined) {
+    if (
+      typeof safeInput.driftThreshold !== 'number' ||
+      !Number.isFinite(safeInput.driftThreshold) ||
+      safeInput.driftThreshold < 0 ||
+      safeInput.driftThreshold > 100
+    ) {
+      throw new RangeError('driftThreshold must be a finite number between 0 and 100.');
+    }
+    driftThreshold = safeInput.driftThreshold;
+  }
 
   const graph = await buildIncidentContextGraph(issueKey, {
     maxHops: 3,
@@ -266,12 +376,23 @@ export async function handleCreateFollowupTasks(
   input: { issueKey: unknown; projectKey?: unknown },
   deps: RovoActionDeps = {},
 ) {
-  const issueKey = assertValidIssueKey(input.issueKey);
+  const safeInput = assertSafePlainObject(input, 'createFollowupTasks input');
+  const issueKey = assertValidIssueKey(safeInput.issueKey);
   const defaultProject = issueKey.split('-')[0];
-  const projectKey =
-    typeof input.projectKey === 'string' && input.projectKey.trim().length > 0
-      ? input.projectKey.trim().toUpperCase()
-      : defaultProject;
+
+  let projectKey = defaultProject;
+  if (safeInput.projectKey !== undefined) {
+    if (typeof safeInput.projectKey !== 'string') {
+      throw new TypeError('projectKey must be a string.');
+    }
+    const trimmedProject = safeInput.projectKey.trim();
+    if (trimmedProject.length > 0) {
+      if (!/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(trimmedProject)) {
+        throw new Error('projectKey must start with a letter and contain up to 20 alphanumeric/underscore characters.');
+      }
+      projectKey = trimmedProject.toUpperCase();
+    }
+  }
 
   const graph = await buildIncidentContextGraph(issueKey, {
     maxHops: 3,

@@ -1,10 +1,10 @@
 app:
   id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  description: >
+    Multi-hop Incident-to-PR Context Graph, Teamwork Graph lineage, Rovo RCA
+    automation, and Atlassian MCP engineering tools for Jira and Confluence.
   runtime:
     name: nodejs24.x
-  rovo:
-    title: ContextBridge Incident Copilot & MCP
-    description: Multi-hop Incident-to-PR Context Graph, Teamwork Graph lineage, Rovo RCA automation, and Atlassian MCP engineering tools.
 
 modules:
   jira:issuePanel:
@@ -19,9 +19,9 @@ modules:
     - key: contextbridge-incident-copilot
       name: ContextBridge Incident Copilot
       description: >
-        Investigates Jira incidents across historical Confluence postmortems,
-        Bitbucket/GitHub pull requests, service owners, and Teamwork Graph lineage
-        to surface blast radius, stale runbooks, and structured RCA drafts.
+        Investigates Jira incidents across Confluence postmortems, pull requests,
+        service owners, and Teamwork Graph lineage to surface blast radius, stale
+        runbooks, and structured RCA drafts.
       prompt: >
         You are ContextBridge Incident Copilot, a senior site reliability and
         software engineering assistant operating inside Jira and Confluence.
@@ -89,7 +89,7 @@ modules:
       description: >
         Audits Confluence runbooks against recent PR and configuration changes
         to compute drift scores and highlight outdated recovery steps.
-      function: rovo-detect-stale-runbooks
+      function: rovo-stale-runbooks
       actionVerb: GET
       inputs:
         issueKey:
@@ -122,73 +122,90 @@ modules:
           required: false
           description: "Destination Jira project key for follow-up tasks."
 
+    - key: list-incident-context
+      name: List Incident Context
+      description: >
+        Returns the full multi-hop incident context graph, blast-radius score,
+        and Teamwork Graph edges for a given Jira issue key.
+      function: mcp-incident-context
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: "Jira incident key (e.g., INC-402)."
+        includeTeamworkGraph:
+          title: Include Teamwork Graph
+          type: boolean
+          required: false
+          description: "Include Teamwork Graph cross-product lineage edges."
+
+    - key: trace-decision-lineage
+      name: Trace Decision Lineage
+      description: >
+        Traces causal and architectural decision lineage across Jira issues,
+        Confluence ADRs/postmortems, and pull requests.
+      function: mcp-decision-lineage
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: "Starting Jira issue key."
+        targetType:
+          title: Target Node Type
+          type: string
+          required: false
+          description: "Optional filter: postmortem, pull_request, runbook, owner, or service."
+
+    - key: draft-postmortem-rca
+      name: Draft Postmortem RCA
+      description: >
+        Produces a structured blameless RCA document (Markdown + ADF) and
+        recommended remediation items from live or seeded context.
+      function: mcp-draft-rca
+      actionVerb: CREATE
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: "Jira incident key."
+        spaceKey:
+          title: Confluence Space Key
+          type: string
+          required: false
+          description: "Confluence space key for the RCA draft."
+
+    - key: audit-stale-runbooks
+      name: Audit Stale Runbooks
+      description: >
+        Evaluates Confluence runbooks for drift against recent PRs and
+        returns ranked remediation recommendations.
+      function: mcp-stale-runbooks
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: "Jira incident key."
+        driftThreshold:
+          title: Drift Threshold
+          type: number
+          required: false
+          description: "Minimum drift score (0-100) to flag."
+
   rovo:mcp:
     - key: contextbridge-mcp-server
       name: ContextBridge Engineering MCP
-      actions:
-        - key: list-incident-context
-          function: mcp-list-incident-context
-          title: List Incident Context
-          description: >
-            Returns the full multi-hop incident context graph, blast-radius score,
-            and Teamwork Graph edges for a given Jira issue key.
-          input:
-            issueKey:
-              type: string
-              description: "Jira incident key (e.g., INC-402)."
-              required: true
-            includeTeamworkGraph:
-              type: boolean
-              description: "Include Teamwork Graph cross-product lineage edges."
-              required: false
-
-        - key: trace-decision-lineage
-          function: mcp-trace-decision-lineage
-          title: Trace Decision Lineage
-          description: >
-            Traces causal and architectural decision lineage across Jira issues,
-            Confluence ADRs/postmortems, and pull requests.
-          input:
-            issueKey:
-              type: string
-              description: "Starting Jira issue key."
-              required: true
-            targetType:
-              type: string
-              description: "Optional filter: postmortem, pull_request, runbook, or owner."
-              required: false
-
-        - key: draft-postmortem-rca
-          function: mcp-draft-postmortem-rca
-          title: Draft Postmortem RCA
-          description: >
-            Produces a structured blameless RCA document (Markdown + ADF) and
-            recommended remediation items from live or seeded context.
-          input:
-            issueKey:
-              type: string
-              description: "Jira incident key."
-              required: true
-            spaceKey:
-              type: string
-              description: "Confluence space key for the RCA draft."
-              required: false
-
-        - key: audit-stale-runbooks
-          function: mcp-audit-stale-runbooks
-          title: Audit Stale Runbooks
-          description: >
-            Evaluates Confluence runbooks for drift against recent PRs and
-            returns ranked remediation recommendations.
-          input:
-            issueKey:
-              type: string
-              description: "Jira incident key."
-              required: true
-            driftThreshold:
-              type: number
-              description: "Minimum drift score (0-100) to flag."
-              required: false
+      tools:
+        - list-incident-context
+        - trace-decision-lineage
+        - draft-postmortem-rca
+        - audit-stale-runbooks
 
   function:
     - key: contextbridge-resolver
@@ -197,17 +214,17 @@ modules:
       handler: resolvers/index.rovoGetContextGraph
     - key: rovo-draft-rca
       handler: resolvers/index.rovoDraftRca
-    - key: rovo-detect-stale-runbooks
+    - key: rovo-stale-runbooks
       handler: resolvers/index.rovoDetectStaleRunbooks
     - key: rovo-create-followups
       handler: resolvers/index.rovoCreateFollowups
-    - key: mcp-list-incident-context
+    - key: mcp-incident-context
       handler: resolvers/index.mcpListIncidentContext
-    - key: mcp-trace-decision-lineage
+    - key: mcp-decision-lineage
       handler: resolvers/index.mcpTraceDecisionLineage
-    - key: mcp-draft-postmortem-rca
+    - key: mcp-draft-rca
       handler: resolvers/index.mcpDraftPostmortemRca
-    - key: mcp-audit-stale-runbooks
+    - key: mcp-stale-runbooks
       handler: resolvers/index.mcpAuditStaleRunbooks
 
 resources:

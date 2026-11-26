@@ -1,7 +1,7 @@
 import api, { route } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { listDemoIssueKeys } from '../data/demoFixtures';
-import { executeMcpTool, MCP_TOOL_DEFINITIONS } from '../mcp/tools';
+import { executeMcpTool, handleMcpJsonRpc, MCP_TOOL_DEFINITIONS } from '../mcp/tools';
 import {
   handleCreateFollowupTasks,
   handleDetectStaleRunbooks,
@@ -142,51 +142,59 @@ resolver.define('listDemoIssues', async () => {
 export const handler = resolver.getDefinitions();
 
 // Rovo Agent Action Handlers
-export async function rovoGetContextGraph(payload: Record<string, unknown>) {
+export async function rovoGetContextGraph(payload?: Record<string, unknown>) {
+  const safe = payload ?? {};
   return handleGetIncidentContextGraph(
-    { issueKey: payload.issueKey, maxHops: payload.maxHops },
+    { issueKey: safe.issueKey, maxHops: safe.maxHops },
     { apiClient: forgeApiClient },
   );
 }
 
-export async function rovoDraftRca(payload: Record<string, unknown>) {
+export async function rovoDraftRca(payload?: Record<string, unknown>) {
+  const safe = payload ?? {};
   return handleDraftConfluenceRca(
     {
-      issueKey: payload.issueKey,
-      spaceKey: payload.spaceKey,
-      publishDraft: payload.publishDraft,
+      issueKey: safe.issueKey,
+      spaceKey: safe.spaceKey,
+      publishDraft: safe.publishDraft,
     },
     { apiClient: forgeApiClient },
   );
 }
 
-export async function rovoDetectStaleRunbooks(payload: Record<string, unknown>) {
+export async function rovoDetectStaleRunbooks(payload?: Record<string, unknown>) {
+  const safe = payload ?? {};
   return handleDetectStaleRunbooks(
-    { issueKey: payload.issueKey, driftThreshold: payload.driftThreshold },
+    { issueKey: safe.issueKey, driftThreshold: safe.driftThreshold },
     { apiClient: forgeApiClient },
   );
 }
 
-export async function rovoCreateFollowups(payload: Record<string, unknown>) {
+export async function rovoCreateFollowups(payload?: Record<string, unknown>) {
+  const safe = payload ?? {};
   return handleCreateFollowupTasks(
-    { issueKey: payload.issueKey, projectKey: payload.projectKey },
+    { issueKey: safe.issueKey, projectKey: safe.projectKey },
     { apiClient: forgeApiClient },
   );
 }
 
 // Atlassian Forge MCP Tool Handlers
-export async function mcpListIncidentContext(payload: Record<string, unknown>) {
-  return executeMcpTool('list_incident_context', payload, { apiClient: forgeApiClient });
+export async function mcpListIncidentContext(payload?: Record<string, unknown>) {
+  return executeMcpTool('list_incident_context', payload ?? {}, { apiClient: forgeApiClient });
 }
 
-export async function mcpTraceDecisionLineage(payload: Record<string, unknown>) {
-  return executeMcpTool('trace_decision_lineage', payload, { apiClient: forgeApiClient });
+export async function mcpTraceDecisionLineage(payload?: Record<string, unknown>) {
+  return executeMcpTool('trace_decision_lineage', payload ?? {}, { apiClient: forgeApiClient });
 }
 
-export async function mcpDraftPostmortemRca(payload: Record<string, unknown>) {
-  return executeMcpTool('draft_postmortem_rca', payload, { apiClient: forgeApiClient });
+export async function mcpDraftPostmortemRca(payload?: Record<string, unknown>) {
+  return executeMcpTool('draft_postmortem_rca', payload ?? {}, { apiClient: forgeApiClient });
 }
 
-export async function mcpAuditStaleRunbooks(payload: Record<string, unknown>) {
-  return executeMcpTool('audit_stale_runbooks', payload, { apiClient: forgeApiClient });
+export async function mcpAuditStaleRunbooks(payload?: Record<string, unknown>) {
+  return executeMcpTool('audit_stale_runbooks', payload ?? {}, { apiClient: forgeApiClient });
+}
+
+export async function mcpJsonRpcHandler(request: unknown) {
+  return handleMcpJsonRpc(request, { apiClient: forgeApiClient });
 }
