@@ -1,0 +1,32 @@
+{
+  "name": "contextbridge-forge",
+  "version": "1.0.0",
+  "description": "ContextBridge: Incident-to-PR Context Graph, Rovo Copilot, Atlassian MCP Server, and Teamwork Graph connector for Atlassian Forge.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "build:ui": "vite build static/panel --base=./",
+    "build": "npm run typecheck && npm run build:ui"
+  },
+  "dependencies": {
+    "@forge/api": "^4.1.0",
+    "@forge/resolver": "^1.6.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "js-yaml": "^4.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0",
+    "vitest": "^2.1.8"
+  }
+}

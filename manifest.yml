@@ -1,0 +1,224 @@
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x
+  rovo:
+    title: ContextBridge Incident Copilot & MCP
+    description: Multi-hop Incident-to-PR Context Graph, Teamwork Graph lineage, Rovo RCA automation, and Atlassian MCP engineering tools.
+
+modules:
+  jira:issuePanel:
+    - key: contextbridge-issue-panel
+      resource: contextbridge-panel-ui
+      title: ContextBridge Incident Graph
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resolver:
+        function: contextbridge-resolver
+
+  rovo:agent:
+    - key: contextbridge-incident-copilot
+      name: ContextBridge Incident Copilot
+      description: >
+        Investigates Jira incidents across historical Confluence postmortems,
+        Bitbucket/GitHub pull requests, service owners, and Teamwork Graph lineage
+        to surface blast radius, stale runbooks, and structured RCA drafts.
+      prompt: >
+        You are ContextBridge Incident Copilot, a senior site reliability and
+        software engineering assistant operating inside Jira and Confluence.
+        Always ground your analysis in retrieved Context Graph nodes, Teamwork Graph
+        decision edges, and runbook drift metrics. When asked to draft an RCA,
+        produce a blameless postmortem with exact root-cause lineage, blast radius,
+        and actionable follow-up tasks. Never fabricate issue keys or PR numbers.
+      conversationStarters:
+        - "Build the incident context graph and blast radius for this Jira issue"
+        - "Which Confluence runbooks are stale relative to recent PRs?"
+        - "Draft a blameless Confluence RCA with follow-up tasks"
+        - "Trace the decision lineage from past postmortems to this outage"
+      actions:
+        - get-incident-context-graph
+        - draft-confluence-rca
+        - detect-stale-runbooks
+        - create-followup-tasks
+
+  action:
+    - key: get-incident-context-graph
+      name: Get Incident Context Graph
+      description: >
+        Builds a multi-hop context graph linking a Jira incident to related
+        Confluence postmortems, pull requests, owners, and Teamwork Graph edges.
+      function: rovo-get-context-graph
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: "The Jira incident issue key (e.g., INC-402)."
+        maxHops:
+          title: Max Traversal Hops
+          type: integer
+          required: false
+          description: "Graph traversal depth between 1 and 4 (default 2)."
+
+    - key: draft-confluence-rca
+      name: Draft Confluence RCA
+      description: >
+        Generates a structured blameless postmortem RCA in Markdown and
+        Atlassian Document Format (ADF) grounded in the incident context graph.
+      function: rovo-draft-rca
+      actionVerb: CREATE
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: "The Jira incident issue key (e.g., INC-402)."
+        spaceKey:
+          title: Confluence Space Key
+          type: string
+          required: false
+          description: "Target Confluence space key (e.g., SRE)."
+        publishDraft:
+          title: Publish Draft to Confluence
+          type: boolean
+          required: false
+          description: "If true, creates a draft Confluence page via API or returns dry-run preview."
+
+    - key: detect-stale-runbooks
+      name: Detect Stale Runbooks
+      description: >
+        Audits Confluence runbooks against recent PR and configuration changes
+        to compute drift scores and highlight outdated recovery steps.
+      function: rovo-detect-stale-runbooks
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: "The Jira incident issue key (e.g., INC-402)."
+        driftThreshold:
+          title: Drift Threshold
+          type: number
+          required: false
+          description: "Minimum drift score (0-100) to flag a runbook as stale (default 40)."
+
+    - key: create-followup-tasks
+      name: Create Follow-up Tasks
+      description: >
+        Extracts and creates prioritized Jira remediation tasks with owners
+        derived from the incident context graph and stale runbook findings.
+      function: rovo-create-followups
+      actionVerb: CREATE
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: "The parent Jira incident issue key (e.g., INC-402)."
+        projectKey:
+          title: Target Project Key
+          type: string
+          required: false
+          description: "Destination Jira project key for follow-up tasks."
+
+  rovo:mcp:
+    - key: contextbridge-mcp-server
+      name: ContextBridge Engineering MCP
+      actions:
+        - key: list-incident-context
+          function: mcp-list-incident-context
+          title: List Incident Context
+          description: >
+            Returns the full multi-hop incident context graph, blast-radius score,
+            and Teamwork Graph edges for a given Jira issue key.
+          input:
+            issueKey:
+              type: string
+              description: "Jira incident key (e.g., INC-402)."
+              required: true
+            includeTeamworkGraph:
+              type: boolean
+              description: "Include Teamwork Graph cross-product lineage edges."
+              required: false
+
+        - key: trace-decision-lineage
+          function: mcp-trace-decision-lineage
+          title: Trace Decision Lineage
+          description: >
+            Traces causal and architectural decision lineage across Jira issues,
+            Confluence ADRs/postmortems, and pull requests.
+          input:
+            issueKey:
+              type: string
+              description: "Starting Jira issue key."
+              required: true
+            targetType:
+              type: string
+              description: "Optional filter: postmortem, pull_request, runbook, or owner."
+              required: false
+
+        - key: draft-postmortem-rca
+          function: mcp-draft-postmortem-rca
+          title: Draft Postmortem RCA
+          description: >
+            Produces a structured blameless RCA document (Markdown + ADF) and
+            recommended remediation items from live or seeded context.
+          input:
+            issueKey:
+              type: string
+              description: "Jira incident key."
+              required: true
+            spaceKey:
+              type: string
+              description: "Confluence space key for the RCA draft."
+              required: false
+
+        - key: audit-stale-runbooks
+          function: mcp-audit-stale-runbooks
+          title: Audit Stale Runbooks
+          description: >
+            Evaluates Confluence runbooks for drift against recent PRs and
+            returns ranked remediation recommendations.
+          input:
+            issueKey:
+              type: string
+              description: "Jira incident key."
+              required: true
+            driftThreshold:
+              type: number
+              description: "Minimum drift score (0-100) to flag."
+              required: false
+
+  function:
+    - key: contextbridge-resolver
+      handler: resolvers/index.handler
+    - key: rovo-get-context-graph
+      handler: resolvers/index.rovoGetContextGraph
+    - key: rovo-draft-rca
+      handler: resolvers/index.rovoDraftRca
+    - key: rovo-detect-stale-runbooks
+      handler: resolvers/index.rovoDetectStaleRunbooks
+    - key: rovo-create-followups
+      handler: resolvers/index.rovoCreateFollowups
+    - key: mcp-list-incident-context
+      handler: resolvers/index.mcpListIncidentContext
+    - key: mcp-trace-decision-lineage
+      handler: resolvers/index.mcpTraceDecisionLineage
+    - key: mcp-draft-postmortem-rca
+      handler: resolvers/index.mcpDraftPostmortemRca
+    - key: mcp-audit-stale-runbooks
+      handler: resolvers/index.mcpAuditStaleRunbooks
+
+resources:
+  - key: contextbridge-panel-ui
+    path: static/panel/dist
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:confluence-content.all
+    - write:confluence-content
+    - read:confluence-space.summary
+    - read:me
