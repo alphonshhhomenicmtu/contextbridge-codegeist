@@ -7,7 +7,7 @@ Built for Atlassian Codegeist 2026, Apps for Software Teams. The manifest does n
 - **Live interactive demo (GitHub Pages):** https://alphonshhhomenicmtu.github.io/contextbridge-codegeist/ (HTTP 200 on 2026-11-27)
 - **8-slide architecture deck (PDF):** https://alphonshhhomenicmtu.github.io/contextbridge-codegeist/contextbridge-deck.pdf (HTTP 200 on 2026-11-27; local [`docs/contextbridge-deck.pdf`](./docs/contextbridge-deck.pdf), 1,050,720 bytes)
 - **GitHub repository:** https://github.com/alphonshhhomenicmtu/contextbridge-codegeist
-- **Narrated demo, local Devpost upload:** [`docs/demo-narrated-1080p.mp4`](./docs/demo-narrated-1080p.mp4). H.264 + AAC stereo, 71.3 s, 3,596,902 bytes, probed 2026-11-27. The same filename on GitHub Pages returns HTTP 404. Codegeist still needs a public video under 5 minutes; upload this file on the form. An earlier local cut, `docs/demo-1080p.mp4` (66.4 s, 3,157,874 bytes), is listed in `.gitignore` and is not the upload.
+- **Narrated demo:** [`docs/demo-narrated-1080p.mp4`](./docs/demo-narrated-1080p.mp4). H.264 + AAC stereo, 71.3 s, 3,596,902 bytes, probed 2026-11-27. Public YouTube: https://www.youtube.com/watch?v=tIC2KQjWvOc. The same filename on GitHub Pages returns HTTP 404. An earlier local cut, `docs/demo-1080p.mp4` (66.4 s, 3,157,874 bytes), is listed in `.gitignore` and is not the upload.
 
 ![ContextBridge Jira Issue Panel Preview](./docs/screenshot-preview.png)
 
