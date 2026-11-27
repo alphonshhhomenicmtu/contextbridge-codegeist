@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ContextBridge Devpost thumbnail</title>
+  <style>
+    html, body { margin: 0; padding: 0; width: 1200px; height: 800px; overflow: hidden; background: #07111f; }
+    body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #f8fafc; }
+    .stage { box-sizing: border-box; width: 1200px; height: 800px; padding: 36px 44px 32px; display: flex; flex-direction: column; }
+    .kicker { font-size: 15px; letter-spacing: 0.16em; text-transform: uppercase; color: #93c5fd; font-weight: 700; }
+    h1 { margin: 10px 0 0; font-size: 52px; line-height: 1; font-weight: 750; letter-spacing: -0.03em; }
+    .sub { margin-top: 12px; font-size: 22px; color: #dbe7f5; }
+    .pills { margin-top: 16px; display: flex; gap: 10px; }
+    .pill { background: #13233b; border: 1px solid #2a4368; border-radius: 999px; padding: 7px 14px; font-size: 15px; color: #e2e8f0; }
+    .kpis { margin-top: 26px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .kpi { background: #101a2e; border: 1px solid #243656; border-radius: 16px; padding: 16px 18px 14px; }
+    .kpi b { display: block; font-size: 40px; line-height: 1; letter-spacing: -0.03em; }
+    .kpi span { display: block; margin-top: 8px; font-size: 15px; color: #cbd5e1; }
+    .graph { margin-top: 18px; background: #0c1728; border: 1px solid #243656; border-radius: 18px; padding: 18px 20px 16px; }
+    .graph h2 { margin: 0 0 14px; font-size: 16px; font-weight: 650; color: #bfdbfe; letter-spacing: 0.02em; }
+    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .node { border-radius: 999px; padding: 7px 12px; font-size: 15px; font-weight: 700; color: #0b1220; }
+    .rel { font-size: 12px; letter-spacing: 0.08em; color: #94a3b8; font-weight: 700; }
+    .inc { background: #fb923c; }
+    .pr { background: #60a5fa; }
+    .pm { background: #c4b5fd; }
+    .svc { background: #34d399; }
+    .rb { background: #fbbf24; }
+    .own { background: #e2e8f0; }
+    .foot { margin-top: 16px; font-size: 15px; line-height: 1.45; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <!--
+    Numbers from buildIncidentContextGraph("INC-402", { maxHops: 2 }) on 2026-11-28:
+    blast 100, similarity 80, drift 67, stale 1 (RB-104), nodes 8, edges 7, mode demo-fallback.
+    Seeded density 93 from TeamworkGraphConnector.ingestAndQuery, discoveredVia seeded-demo-graph.
+    Vitest: 7 files, 35 passed. Manifest full validation: 0 errors, 0 warnings.
+  -->
+  <div class="stage">
+    <div class="kicker">Atlassian Codegeist 2026 · Software teams</div>
+    <h1>ContextBridge</h1>
+    <div class="sub">Incident context graph for a Jira SEV-1, with Rovo and MCP.</div>
+    <div class="pills">
+      <div class="pill">INC-402 · checkout-api · demo fixture</div>
+      <div class="pill">2 hops · 8 nodes · 7 edges</div>
+      <div class="pill">Vitest 35 passed</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>100</b><span>Blast radius / 100</span></div>
+      <div class="kpi"><b>80%</b><span>Recurring similarity</span></div>
+      <div class="kpi"><b>67</b><span>Max runbook drift / 100</span></div>
+      <div class="kpi"><b>1</b><span>Stale runbook (RB-104)</span></div>
+    </div>
+    <div class="graph">
+      <h2>2-hop demo graph · mode demo-fallback</h2>
+      <div class="row">
+        <span class="node inc">INC-402</span>
+        <span class="rel">CAUSED_BY</span>
+        <span class="node pr">PR #1847</span>
+        <span class="rel">REGRESSION_OF</span>
+        <span class="node pm">PM-291</span>
+      </div>
+      <div class="row">
+        <span class="node inc">INC-402</span>
+        <span class="rel">IMPACTS</span>
+        <span class="node svc">checkout-api</span>
+        <span class="rel">DOCUMENTED_IN</span>
+        <span class="node rb">RB-104</span>
+      </div>
+      <div class="row">
+        <span class="node svc">checkout-api</span>
+        <span class="rel">IMPACTS</span>
+        <span class="node svc">payments-gateway</span>
+      </div>
+      <div class="row">
+        <span class="node inc">INC-402</span>
+        <span class="rel">OWNED_BY</span>
+        <span class="node own">Maya Lin</span>
+        <span class="node pr">PR #1847</span>
+        <span class="rel">OWNED_BY</span>
+        <span class="node own">Devon Brooks</span>
+      </div>
+    </div>
+    <div class="foot" style="margin-top:auto">
+      Seeded cross-product density 93/100. That map is the demo fixture (discoveredVia seeded-demo-graph), not a live Teamwork Graph read.
+      Forge nodejs24.x · manifest check 0 errors / 0 warnings.
+    </div>
+  </div>
+</body>
+</html>
