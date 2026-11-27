@@ -1,6 +1,8 @@
 # ContextBridge: Incident-to-PR Context Graph and Rovo/MCP Copilot
 
-**Built for Atlassian Codegeist 2026** (Apps for Software Teams, Best Rovo Agent, Best App with Atlassian MCP, Best Teamwork Graph Integration).
+**Incident context graph for software teams, with a Rovo agent and MCP server.**
+
+Built for Atlassian Codegeist 2026, Apps for Software Teams. The manifest does not call the Teamwork Graph API.
 
 - **Live interactive demo (GitHub Pages):** https://alphonshhhomenicmtu.github.io/contextbridge-codegeist/ (HTTP 200 on 2026-11-27)
 - **8-slide architecture deck (PDF):** https://alphonshhhomenicmtu.github.io/contextbridge-codegeist/contextbridge-deck.pdf (HTTP 200 on 2026-11-27; local [`docs/contextbridge-deck.pdf`](./docs/contextbridge-deck.pdf), 1,050,720 bytes)
@@ -18,7 +20,7 @@ During a SEV-1 outage, responders waste critical minutes jumping across Jira tic
 1. **Jira Issue Panel (`jira:issuePanel`)**: Interactive SVG Context Graph, Blast Radius & Runbook Drift KPIs, Timeline, Stale-Doc Detector, Rovo Prompt Simulator, and 1-click Confluence RCA Draft preview.
 2. **Rovo Agent (`rovo:agent` + `action`)**: *ContextBridge Incident Copilot* with 4 grounded actions (`get-incident-context-graph`, `draft-confluence-rca`, `detect-stale-runbooks`, `create-followup-tasks`).
 3. **Atlassian Forge MCP Server (`rovo:mcp`)**: 4 typed tools whose manifest keys are `list-incident-context`, `trace-decision-lineage`, `draft-postmortem-rca`, and `audit-stale-runbooks`. The same names are in [`skill.md`](./skill.md). Rovo action keys stay separate: `get-incident-context-graph`, `draft-confluence-rca`, `detect-stale-runbooks`, `create-followup-tasks`.
-4. **Teamwork Graph connector (`src/graph/teamworkGraph.ts`)**: Maps Jira issues, Confluence pages, pull requests, Compass components, and owners into ARIs. Each record sets `discoveredVia` to `teamwork-graph-api` or `seeded-demo-graph`. The standalone fixture path writes `seeded-demo-graph`. The GitHub Pages preview is that seeded graph, not a live Teamwork Graph read.
+4. **Local ARI map (`src/graph/teamworkGraph.ts`)**: Builds ARI-shaped records from the in-app incident graph. The Forge client does not implement `queryTeamworkGraph` and does not declare a Teamwork Graph scope, so those records stay on the demo fixture with `discoveredVia: seeded-demo-graph`. The GitHub Pages preview is that seeded graph, not a live Teamwork Graph read.
 
 ## Project Structure
 
@@ -27,22 +29,23 @@ manifest.yml                   # Atlassian Forge manifest (nodejs24.x, panel, ro
 skill.md                       # Open-source Atlassian MCP Agent Skill
 DEPLOY_CHECKLIST.md            # 3-minute Forge CLI deploy & Devpost share-link steps
 src/
-  types.ts                     # Shared graph, Rovo, MCP, ADF, and Teamwork Graph types
+  types.ts                     # Shared graph, Rovo, MCP, and ADF types
   data/demoFixtures.ts         # Deterministic incident fixtures (INC-402, INC-389, fallback)
   graph/contextEngine.ts       # Multi-hop BFS traversal, blast-radius & stale-runbook scoring
-  graph/teamworkGraph.ts       # Teamwork Graph ARI ingestion & cross-product density
+  graph/teamworkGraph.ts       # Local ARI map for the demo graph (no Teamwork Graph API call)
+  confluence/spaceId.ts        # Resolves a space key to a numeric Confluence v2 spaceId
   rovo/actions.ts              # Rovo action handlers + Markdown & ADF v1 RCA generator
   mcp/tools.ts                 # Typed MCP tool registry + JSON-RPC 2.0 handler
-  resolvers/index.ts           # Forge Resolver & @forge/api live/demo adapter
-static/panel/                  # React + Vite Custom UI (--base=./)
-tests/                         # Vitest suite covering manifest, graph, Rovo, MCP, Teamwork Graph
+  resolvers/index.ts           # Forge resolver. @forge/api reads Jira, creates tasks, and creates a Confluence draft only after spaceId resolution. Graph edges stay on the demo fixture.
+static/panel/                  # React + Vite Custom UI (--base=./). The panel renders the fixture. It does not call the resolver.
+tests/                         # Vitest suite covering manifest, graph, Rovo, MCP, and spaceId resolution
 ```
 
 ## Quick Start
 
 ```bash
 npm install
-npm test        # Vitest. Verified 2026-11-27: 6 files, 32 passed, 32 total (Vitest 2.1.9)
+npm test        # Vitest. Verified 2026-11-28: 7 files, 35 passed, 35 total (Vitest 2.1.9)
 npm run build   # Typecheck backend + build Custom UI bundle to static/panel/dist
 ```
 

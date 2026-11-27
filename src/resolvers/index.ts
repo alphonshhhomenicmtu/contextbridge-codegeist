@@ -8,6 +8,7 @@ import {
   handleDraftConfluenceRca,
   handleGetIncidentContextGraph,
 } from '../rovo/actions';
+import { confluenceDraftBody, isNumericSpaceId, resolveConfluenceSpaceId } from '../confluence/spaceId';
 import type { AdfDocument, AtlassianApiClient, FollowupTask, JiraIssueRecord } from '../types';
 
 export function createForgeApiClient(): AtlassianApiClient {
@@ -43,18 +44,20 @@ export function createForgeApiClient(): AtlassianApiClient {
     },
 
     async createConfluencePage(spaceKey: string, title: string, adf: AdfDocument) {
+      const wanted = spaceKey.trim();
+      let spaceId = wanted;
+      if (!isNumericSpaceId(wanted)) {
+        const lookup = await api.asApp().requestConfluence(route`/wiki/api/v2/spaces?keys=${wanted}`);
+        if (!lookup.ok) {
+          throw new Error(`Confluence space lookup failed for "${wanted}" (${lookup.status}).`);
+        }
+        const listed = (await lookup.json()) as { results?: { id?: string; key?: string }[] };
+        spaceId = resolveConfluenceSpaceId(wanted, listed.results ?? []);
+      }
       const response = await api.asApp().requestConfluence(route`/wiki/api/v2/pages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          spaceId: spaceKey,
-          status: 'draft',
-          title,
-          body: {
-            representation: 'atlas_doc_format',
-            value: JSON.stringify(adf),
-          },
-        }),
+        body: JSON.stringify(confluenceDraftBody(spaceId, title, adf)),
       });
       if (!response.ok) {
         throw new Error(`Confluence page creation failed (${response.status})`);
