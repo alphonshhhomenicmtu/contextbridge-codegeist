@@ -1,6 +1,6 @@
-# ContextBridge — 3-Minute Forge Deployment Checklist
+# ContextBridge: 3-minute Forge deployment checklist
 
-Follow these steps to register, deploy, and generate the public Atlassian installation link required for Devpost Codegeist 2026 judging.
+Follow these steps from the repository root to register, deploy, and copy the public Atlassian installation link for Devpost Codegeist 2026. A GitHub clone of this app is named `contextbridge-codegeist`. Inside the agent-earn monorepo the folder is `devpost/codegeist-2026-contextbridge`. Run the commands in the folder you actually have open.
 
 ## 1. Install & Authenticate Forge CLI
 
@@ -12,9 +12,8 @@ forge login
 ## 2. Build the Custom UI & Register the App
 
 ```bash
-cd contextbridge-codegeist
 npm install
-npm test
+npm test    # expect 32 passed, 32 total
 npm run build
 forge register
 ```
