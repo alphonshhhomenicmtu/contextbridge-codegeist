@@ -1,4 +1,8 @@
-import { getDemoFixture } from '../data/demoFixtures';
+import {
+  buildLiveJiraOnlyFixture,
+  getDemoFixture,
+  hasVerifiedIncidentFixture,
+} from '../data/demoFixtures';
 import type {
   AtlassianApiClient,
   ContextEdge,
@@ -187,20 +191,30 @@ export async function buildIncidentContextGraph(
   const referenceTimeIso = options.referenceTimeIso ?? '2026-11-27T00:00:00Z';
 
   let liveIssue = null;
-  let mode: 'live' | 'demo-fallback' = 'demo-fallback';
+  let mode: IncidentContextGraph['mode'] = 'demo-fallback';
+  let provenance: IncidentContextGraph['provenance'] = 'seeded-demo-fixture';
+  const verifiedFixture = hasVerifiedIncidentFixture(normalizedKey);
 
   if (options.apiClient) {
     try {
       liveIssue = await options.apiClient.getJiraIssue(normalizedKey);
-      if (liveIssue) {
+      if (liveIssue && verifiedFixture) {
         mode = 'live';
+        provenance = 'verified-fixture';
+      } else if (liveIssue) {
+        mode = 'live-jira-only';
+        provenance = 'jira-issue-fields-only';
       }
     } catch {
       mode = 'demo-fallback';
+      provenance = 'seeded-demo-fixture';
     }
   }
 
-  const fixture = getDemoFixture(normalizedKey, liveIssue);
+  const fixture =
+    mode === 'live-jira-only' && liveIssue
+      ? buildLiveJiraOnlyFixture({ ...liveIssue, key: normalizedKey })
+      : getDemoFixture(normalizedKey, liveIssue);
   const { nodes, edges, depthByNode } = traverseMultiHop(
     fixture.issue.key,
     fixture.nodes,
@@ -247,6 +261,7 @@ export async function buildIncidentContextGraph(
     severity: fixture.issue.severity,
     status: fixture.issue.status,
     mode,
+    provenance,
     generatedAt: referenceTimeIso,
     maxHops,
     nodes,

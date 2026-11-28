@@ -176,7 +176,11 @@ export async function rovoDetectStaleRunbooks(payload?: Record<string, unknown>)
 export async function rovoCreateFollowups(payload?: Record<string, unknown>) {
   const safe = payload ?? {};
   return handleCreateFollowupTasks(
-    { issueKey: safe.issueKey, projectKey: safe.projectKey },
+    {
+      issueKey: safe.issueKey,
+      projectKey: safe.projectKey,
+      allowCrossProject: safe.allowCrossProject,
+    },
     { apiClient: forgeApiClient },
   );
 }

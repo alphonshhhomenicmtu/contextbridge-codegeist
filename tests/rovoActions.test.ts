@@ -63,7 +63,11 @@ describe('Rovo Agent Action Handlers', () => {
   });
 
   it('createFollowupTasks returns dry-run tasks when no apiClient is present', async () => {
-    const res = await handleCreateFollowupTasks({ issueKey: 'INC-389', projectKey: 'OPS' });
+    const res = await handleCreateFollowupTasks({
+      issueKey: 'INC-389',
+      projectKey: 'OPS',
+      allowCrossProject: true,
+    });
     expect(res.projectKey).toBe('OPS');
     expect(res.createdTasks.length).toBeGreaterThanOrEqual(1);
     expect(res.createdTasks[0].mode).toBe('dry-run');

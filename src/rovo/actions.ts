@@ -372,39 +372,86 @@ export async function handleDetectStaleRunbooks(
   };
 }
 
+/** Jira Cloud project keys are 2–10 characters, starting with a letter, uppercase alphanumeric. */
+const JIRA_PROJECT_KEY = /^[A-Z][A-Z0-9]{1,9}$/;
+
+export function resolveFollowupProjectKey(
+  issueKey: string,
+  requested: unknown,
+  allowCrossProject: unknown,
+): string {
+  const incidentProject = issueKey.split('-')[0] ?? '';
+  if (!JIRA_PROJECT_KEY.test(incidentProject)) {
+    throw new Error(`projectKey derived from ${issueKey} is not a Jira project key.`);
+  }
+  if (requested === undefined || (typeof requested === 'string' && requested.trim().length === 0)) {
+    return incidentProject;
+  }
+  if (typeof requested !== 'string') {
+    throw new TypeError('projectKey must be a string.');
+  }
+  const projectKey = requested.trim().toUpperCase();
+  if (!JIRA_PROJECT_KEY.test(projectKey)) {
+    throw new Error(
+      'projectKey must be a Jira project key: 2-10 uppercase letters or digits, starting with a letter.',
+    );
+  }
+  if (projectKey !== incidentProject && allowCrossProject !== true) {
+    throw new Error(
+      `projectKey ${projectKey} does not match incident project ${incidentProject}. Pass allowCrossProject: true to authorize another project.`,
+    );
+  }
+  return projectKey;
+}
+
 export async function handleCreateFollowupTasks(
-  input: { issueKey: unknown; projectKey?: unknown },
+  input: { issueKey: unknown; projectKey?: unknown; allowCrossProject?: unknown },
   deps: RovoActionDeps = {},
 ) {
   const safeInput = assertSafePlainObject(input, 'createFollowupTasks input');
   const issueKey = assertValidIssueKey(safeInput.issueKey);
-  const defaultProject = issueKey.split('-')[0];
-
-  let projectKey = defaultProject;
-  if (safeInput.projectKey !== undefined) {
-    if (typeof safeInput.projectKey !== 'string') {
-      throw new TypeError('projectKey must be a string.');
-    }
-    const trimmedProject = safeInput.projectKey.trim();
-    if (trimmedProject.length > 0) {
-      if (!/^[A-Za-z][A-Za-z0-9_]{0,19}$/.test(trimmedProject)) {
-        throw new Error('projectKey must start with a letter and contain up to 20 alphanumeric/underscore characters.');
-      }
-      projectKey = trimmedProject.toUpperCase();
-    }
-  }
+  const projectKey = resolveFollowupProjectKey(
+    issueKey,
+    safeInput.projectKey,
+    safeInput.allowCrossProject,
+  );
 
   const graph = await buildIncidentContextGraph(issueKey, {
     maxHops: 3,
     apiClient: deps.apiClient,
     referenceTimeIso: deps.referenceTimeIso,
   });
-  const tasks = deriveFollowupTasks(graph);
 
-  const createdTasks: Array<{ summary: string; key: string; url?: string; mode: 'live' | 'dry-run' }> = [];
+  if (graph.mode === 'live-jira-only') {
+    return {
+      issueKey,
+      projectKey,
+      graphMode: graph.mode,
+      provenance: graph.provenance,
+      tasks: [],
+      createdTasks: [] as Array<{
+        summary: string;
+        key: string;
+        url?: string;
+        mode: 'live' | 'dry-run' | 'live-jira-only';
+      }>,
+      detail:
+        'Jira issue fields only. No verified pull request or runbook graph, so no follow-up issues were created.',
+    };
+  }
+
+  const tasks = deriveFollowupTasks(graph);
+  const writeLive = graph.mode === 'live' && Boolean(deps.apiClient);
+
+  const createdTasks: Array<{
+    summary: string;
+    key: string;
+    url?: string;
+    mode: 'live' | 'dry-run' | 'live-jira-only';
+  }> = [];
   for (let i = 0; i < tasks.length; i++) {
     const task = tasks[i];
-    if (deps.apiClient) {
+    if (writeLive && deps.apiClient) {
       const created = await deps.apiClient.createJiraTask(projectKey, task);
       createdTasks.push({
         summary: task.summary,
@@ -424,7 +471,13 @@ export async function handleCreateFollowupTasks(
   return {
     issueKey,
     projectKey,
+    graphMode: graph.mode,
+    provenance: graph.provenance,
     tasks,
     createdTasks,
+    detail:
+      graph.mode === 'live'
+        ? 'Follow-ups come from the verified incident fixture.'
+        : 'Dry-run labels only. This graph is the seeded demo fixture, not a live verified write.',
   };
 }

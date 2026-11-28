@@ -78,7 +78,9 @@ export interface IncidentContextGraph {
   summary: string;
   severity: 'SEV-1' | 'SEV-2' | 'SEV-3';
   status: string;
-  mode: 'live' | 'demo-fallback';
+  mode: 'live' | 'demo-fallback' | 'live-jira-only';
+  /** Where the nodes and edges came from. Unverified Jira reads do not invent PRs or runbooks. */
+  provenance: 'verified-fixture' | 'seeded-demo-fixture' | 'jira-issue-fields-only';
   generatedAt: string;
   maxHops: number;
   nodes: ContextNode[];

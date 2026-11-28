@@ -362,6 +362,46 @@ const FIXTURES: Record<string, IncidentFixture> = {
   },
 };
 
+export function hasVerifiedIncidentFixture(issueKey: string): boolean {
+  return Object.prototype.hasOwnProperty.call(FIXTURES, issueKey.trim().toUpperCase());
+}
+
+/**
+ * Issue card from a live Jira read when this repo has no verified PR/runbook graph.
+ * Edges stay empty. No invented pull request, impact percent, or runbook.
+ */
+export function buildLiveJiraOnlyFixture(issue: JiraIssueRecord): IncidentFixture {
+  const key = issue.key.trim().toUpperCase();
+  return {
+    issue: { ...issue, key },
+    nodes: [
+      {
+        id: key,
+        type: 'incident',
+        label: key,
+        title: issue.summary,
+        timestamp: issue.createdAt,
+        metadata: {
+          severity: issue.severity,
+          service: issue.service,
+          symptoms: issue.symptoms,
+          provenance: 'jira-issue-fields-only',
+        },
+      },
+    ],
+    edges: [],
+    timeline: [
+      {
+        timestamp: issue.createdAt,
+        actor: issue.assignee,
+        source: 'jira',
+        summary: `Jira issue ${key} fields only. No verified pull request or runbook graph is on record.`,
+        nodeId: key,
+      },
+    ],
+  };
+}
+
 export function getDemoFixture(issueKey: string, liveIssue?: JiraIssueRecord | null): IncidentFixture {
   const normalized = issueKey.trim().toUpperCase();
   if (FIXTURES[normalized]) {
@@ -369,8 +409,12 @@ export function getDemoFixture(issueKey: string, liveIssue?: JiraIssueRecord | n
     if (!liveIssue) return base;
     return {
       ...base,
-      issue: liveIssue,
+      issue: { ...liveIssue, key: normalized },
     };
+  }
+
+  if (liveIssue) {
+    return buildLiveJiraOnlyFixture({ ...liveIssue, key: normalized });
   }
 
   const issue: JiraIssueRecord = liveIssue ?? {
