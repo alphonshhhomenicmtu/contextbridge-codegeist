@@ -1,5 +1,5 @@
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/86ac496d-f9f2-4dd3-9dba-9d5e5e16a3fb
   description: >
     Multi-hop Incident-to-PR Context Graph, Teamwork Graph lineage, Rovo RCA
     automation, and Atlassian MCP engineering tools for Jira and Confluence.
@@ -19,16 +19,17 @@ modules:
     - key: contextbridge-incident-copilot
       name: ContextBridge Incident Copilot
       description: >
-        Investigates Jira incidents across Confluence postmortems, pull requests,
-        service owners, and Teamwork Graph lineage to surface blast radius, stale
-        runbooks, and structured RCA drafts.
+        Investigates Jira incidents across Confluence postmortems, pull
+        requests, service owners, and Teamwork Graph lineage to surface blast
+        radius, stale runbooks, and structured RCA drafts.
       prompt: >
         You are ContextBridge Incident Copilot, a senior site reliability and
         software engineering assistant operating inside Jira and Confluence.
-        Always ground your analysis in retrieved Context Graph nodes, Teamwork Graph
-        decision edges, and runbook drift metrics. When asked to draft an RCA,
-        produce a blameless postmortem with exact root-cause lineage, blast radius,
-        and actionable follow-up tasks. Never fabricate issue keys or PR numbers.
+        Always ground your analysis in retrieved Context Graph nodes, Teamwork
+        Graph decision edges, and runbook drift metrics. When asked to draft an
+        RCA, produce a blameless postmortem with exact root-cause lineage, blast
+        radius, and actionable follow-up tasks. Never fabricate issue keys or PR
+        numbers.
       conversationStarters:
         - "Build the incident context graph and blast radius for this Jira issue"
         - "Which Confluence runbooks are stale relative to recent PRs?"
@@ -82,7 +83,8 @@ modules:
           title: Publish Draft to Confluence
           type: boolean
           required: false
-          description: "If true, creates a draft Confluence page via API or returns dry-run preview."
+          description: "If true, creates a draft Confluence page via API or returns
+            dry-run preview."
 
     - key: detect-stale-runbooks
       name: Detect Stale Runbooks
@@ -101,7 +103,8 @@ modules:
           title: Drift Threshold
           type: number
           required: false
-          description: "Minimum drift score (0-100) to flag a runbook as stale (default 40)."
+          description: "Minimum drift score (0-100) to flag a runbook as stale (default
+            40)."
 
     - key: create-followup-tasks
       name: Create Follow-up Tasks
@@ -158,7 +161,8 @@ modules:
           title: Target Node Type
           type: string
           required: false
-          description: "Optional filter: postmortem, pull_request, runbook, owner, or service."
+          description: "Optional filter: postmortem, pull_request, runbook, owner, or
+            service."
 
     - key: draft-postmortem-rca
       name: Draft Postmortem RCA
@@ -182,8 +186,8 @@ modules:
     - key: audit-stale-runbooks
       name: Audit Stale Runbooks
       description: >
-        Evaluates Confluence runbooks for drift against recent PRs and
-        returns ranked remediation recommendations.
+        Evaluates Confluence runbooks for drift against recent PRs and returns
+        ranked remediation recommendations.
       function: mcp-stale-runbooks
       actionVerb: GET
       inputs:
@@ -233,6 +237,8 @@ resources:
 
 permissions:
   scopes:
+    - read:space:confluence
+    - write:page:confluence
     - read:jira-work
     - write:jira-work
     - read:confluence-content.all
