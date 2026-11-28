@@ -45,7 +45,7 @@ tests/                         # Vitest suite covering manifest, graph, Rovo, MC
 
 ```bash
 npm install
-npm test        # Vitest. Verified 2026-11-28: 7 files, 35 passed, 35 total (Vitest 2.1.9)
+npm test        # Vitest. Verified 2026-11-28: 8 files, 37 passed, 37 total (Vitest 2.1.9)
 npm run build   # Typecheck backend + build Custom UI bundle to static/panel/dist
 ```
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { buildIncidentContextGraph } from '../../../src/graph/contextEngine';
 import { TeamworkGraphConnector } from '../../../src/graph/teamworkGraph';
 import { executeMcpTool, MCP_TOOL_DEFINITIONS } from '../../../src/mcp/tools';
-import { handleDraftConfluenceRca } from '../../../src/rovo/actions';
+import { handleCreateFollowupTasks, handleDraftConfluenceRca } from '../../../src/rovo/actions';
 import type {
   ContextNode,
   IncidentContextGraph,
@@ -98,8 +98,11 @@ export default function App() {
       );
     } else if (prompt.toLowerCase().includes('rca')) {
       const draft = await handleDraftConfluenceRca({ issueKey, spaceKey: 'SRE', publishDraft: false });
+      const followups = await handleCreateFollowupTasks({ issueKey });
       setRcaDraft(draft);
-      setRovoReply(`Generated blameless RCA "${draft.title}" with ${draft.followupTasks.length} prioritized follow-up tasks.`);
+      setRovoReply(
+        `Generated blameless RCA "${draft.title}" with ${followups.createdTasks.length} follow-up task(s) in ${followups.projectKey} (${followups.graphMode}). ${followups.detail}`,
+      );
     } else if (prompt.toLowerCase().includes('lineage')) {
       const steps = graph.decisionLineage.slice(0, 3).map((d) => `${d.fromId} -[${d.relation}]-> ${d.toId}`);
       setRovoReply(`Decision lineage: ${steps.join(' ; ')}`);
